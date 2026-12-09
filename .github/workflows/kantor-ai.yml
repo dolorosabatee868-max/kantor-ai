@@ -1,0 +1,49 @@
+name: Kantor AI Auto-FYP 24 Jam
+on:
+  workflow_dispatch:
+    inputs:
+      topik: { required: true }
+      platform: { required: true }
+      durasi: { required: true }
+      gemini_key: { required: true }
+      webhook_url: { required: true }
+
+jobs:
+  produksi_dan_post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Siapkan Mesin Video FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg jq
+
+      - name: AI Riset Jam FYP, Ide, Alur, Naskah & Caption
+        run: |
+          WAKTU_SEKARANG=$(TZ="Asia/Jakarta" date +"%Y-%m-%d %H:%M WIB (%A)")
+          PROMPT="Waktu sekarang adalah $WAKTU_SEKARANG. Buatkan strategi konten ${{ github.event.inputs.platform }} berdurasi ${{ github.event.inputs.durasi }} detik tentang '${{ github.event.inputs.topik }}'. Tentukan juga jadwal jam tayang terbaik (prime time) terdekat agar cepat FYP dalam format ISO 8601 zona waktu +07:00 (contoh: 2026-12-09T19:30:00+07:00). Balas HANYA JSON valid tanpa markdown dengan key: ide, alur, naskah, caption, jadwal_fyp, alasan_fyp."
+          URL_GEMINI="https://googleapis.com{{ github.event.inputs.gemini_key }}"
+          RES=$(curl -s -X POST "$URL_GEMINI" \
+            -H "Content-Type: application/json" \
+            -d "{\"contents\":[{\"parts\":[{\"text\":\"$PROMPT\"}]}]}")
+          RAW=$(echo "$RES" | jq -r '.candidates[0].content.parts[0].text' | sed 's/```json//g; s/```//g')
+          echo "IDE=$(echo "$RAW" | jq -r '.ide')" >> $GITHUB_ENV
+          echo "ALUR=$(echo "$RAW" | jq -r '.alur')" >> $GITHUB_ENV
+          echo "NASKAH=$(echo "$RAW" | jq -r '.naskah')" >> $GITHUB_ENV
+          echo "CAPTION=$(echo "$RAW" | jq -r '.caption')" >> $GITHUB_ENV
+          echo "JADWAL_FYP=$(echo "$RAW" | jq -r '.jadwal_fyp')" >> $GITHUB_ENV
+          echo "ALASAN_FYP=$(echo "$RAW" | jq -r '.alasan_fyp')" >> $GITHUB_ENV
+
+      - name: Render Video Animasi MP4 di Server Cloud
+        run: |
+          ffmpeg -f lavfi -i "gradients=s=720x1280:c0=0x0f172a:c1=0x1e3a8a:d=${{ github.event.inputs.durasi }}:speed=2" \
+          -vf "drawtext=text='$IDE':fontcolor=0x38bdf8:fontsize=36:x=(w-text_w)/2:y=240,drawtext=text='$NASKAH':fontcolor=white:fontsize=26:x=(w-text_w)/2:y=440" \
+          -c:v libx264 -pix_fmt yuv420p video-fyp.mp4
+
+      - name: Kirim Video & Jadwal FYP AI ke Webhook Auto-Post
+        run: |
+          curl -X POST "${{ github.event.inputs.webhook_url }}" \
+            -F "file=@video-fyp.mp4" \
+            -F "judul=$IDE" \
+            -F "alur=$ALUR" \
+            -F "caption=$CAPTION" \
+            -F "platform=${{ github.event.inputs.platform }}" \
+            -F "jadwal_tayang=$JADWAL_FYP" \
+            -F "alasan_fyp=$ALASAN_FYP"

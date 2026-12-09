@@ -17,10 +17,10 @@ jobs:
 
       - name: AI Riset Jam FYP, Ide, Alur, Naskah & Caption
         run: |
-          WAKTU_SEKARANG=$(TZ="Asia/Jakarta" date +"%Y-%m-%d %H:%M WIB (%A)")
-          PROMPT="Waktu sekarang adalah $WAKTU_SEKARANG. Buatkan strategi konten ${{ github.event.inputs.platform }} berdurasi ${{ github.event.inputs.durasi }} detik tentang '${{ github.event.inputs.topik }}'. Tentukan juga jadwal jam tayang terbaik (prime time) terdekat agar cepat FYP dalam format ISO 8601 zona waktu +07:00 (contoh: 2026-12-09T19:30:00+07:00). Balas HANYA JSON valid tanpa markdown dengan key: ide, alur, naskah, caption, jadwal_fyp, alasan_fyp."
-          URL_GEMINI="https://googleapis.com{{ github.event.inputs.gemini_key }}"
-          RES=$(curl -s -X POST "$URL_GEMINI" \
+          WAKTU=$(TZ="Asia/Jakarta" date +"%Y-%m-%d %H:%M WIB (%A)")
+          PROMPT="Waktu sekarang adalah $WAKTU. Buatkan paket konten ${{ github.event.inputs.platform }} berdurasi ${{ github.event.inputs.durasi }} detik tentang '${{ github.event.inputs.topik }}'. Tentukan jadwal jam tayang terbaik (prime time) terdekat agar cepat FYP dalam format ISO 8601 zona +07:00 (contoh: 2026-12-09T19:30:00+07:00). Balas HANYA JSON valid tanpa markdown dengan key: ide, alur, naskah, caption, jadwal_fyp, alasan_fyp."
+          BASE="https://googleapis.com"
+          RES=$(curl -s -X POST "${BASE}${{ github.event.inputs.gemini_key }}" \
             -H "Content-Type: application/json" \
             -d "{\"contents\":[{\"parts\":[{\"text\":\"$PROMPT\"}]}]}")
           RAW=$(echo "$RES" | jq -r '.candidates[0].content.parts[0].text' | sed 's/```json//g; s/```//g')
